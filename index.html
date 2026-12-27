@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+  <title>Abood Gym — إدارة الاشتراكات والأعضاء</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+    }
+    .yellow-gradient {
+      background: linear-gradient(135deg, #facc15 0%, #eab308 55%, #ca8a04 100%);
+    }
+    .glass-panel {
+      background: rgba(20, 20, 23, 0.94);
+      border: 1px solid rgba(234, 179, 8, 0.25);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-yellow-400 selection:text-black">
+
+  <!-- الشريط العلوي -->
+  <header class="border-b border-zinc-800/90 bg-zinc-950/95 sticky top-0 z-30">
+    <div id="headerInner" class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-center gap-3">
+      <div class="text-center">
+        <h1 class="text-xl sm:text-2xl font-extrabold leading-tight inline-flex items-center gap-1.5">
+          <span class="text-yellow-400">GYM</span>
+          <span class="text-black bg-yellow-400 px-2.5 py-0.5 rounded-md">ABOOD</span>
+        </h1>
+      </div>
+
+      <div id="topActions" class="hidden items-center gap-2 sm:gap-3">
+        <span id="currentUserBadge" class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-zinc-900 border border-zinc-700 text-yellow-300"></span>
+        <button
+          id="logoutBtn"
+          onclick="logout()"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-zinc-900 hover:bg-red-950/70 text-zinc-200 hover:text-red-300 border border-zinc-700 hover:border-red-800 transition cursor-pointer"
+        >
+          تسجيل الخروج
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- واجهة تسجيل الدخول -->
+    <section id="loginView" class="max-w-md mx-auto my-4 sm:my-10 space-y-5">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8">
+        <div class="text-center mb-7">
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white">أهلاً وسهلاً بك</h2>
+        </div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label for="loginEmail" class="block text-sm font-bold text-zinc-200 mb-1.5">اسم المستخدم</label>
+            <input
+              id="loginEmail"
+              type="text"
+              required
+              autocomplete="username"
+              placeholder="أدخل اسم المستخدم"
+              class="w-full px-4 py-3 rounded-xl bg-zinc-900/90 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-white placeholder-zinc-500 transition"
+              dir="ltr"
+            />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="loginPassword" class="block text-sm font-bold text-zinc-200">كلمة المرور</label>
+            </div>
+            <input
+              id="loginPassword"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="أدخل كلمة المرور"
+              class="w-full px-4 py-3 rounded-xl bg-zinc-900/90 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-white placeholder-zinc-500 transition"
+            />
+          </div>
+
+          <div id="loginError" class="hidden p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-sm font-semibold text-center"></div>
+
+          <button
+            type="submit"
+            class="w-full py-3.5 rounded-xl yellow-gradient text-black font-extrabold text-base hover:brightness-105 active:scale-[0.99] transition cursor-pointer"
+          >
+            تسجيل الدخول
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- لوحة الكابتن -->
+    <section id="adminView" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-extrabold text-white">لوحة تحكم الكابتن</h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="tabMembersBtn" onclick="switchAdminTab('members')" class="px-4 py-2.5 rounded-xl yellow-gradient text-black font-extrabold text-xs sm:text-sm transition cursor-pointer">المشتركين</button>
+          <button id="tabFrozenBtn" onclick="switchAdminTab('frozen')" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 font-bold text-xs sm:text-sm transition cursor-pointer">
+            اشتراكات مجمّدة <span id="frozenCountBadge" class="mr-1 px-1.5 py-0.5 rounded-full text-[11px] bg-zinc-800 text-sky-400">0</span>
+          </button>
+          <button id="tabTrashBtn" onclick="switchAdminTab('trash')" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 font-bold text-xs sm:text-sm transition cursor-pointer">
+            سلة المحذوفات <span id="trashCountBadge" class="mr-1 px-1.5 py-0.5 rounded-full text-[11px] bg-zinc-800 text-yellow-400">0</span>
+          </button>
+          <button id="tabFeesBtn" onclick="switchAdminTab('fees')" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 font-bold text-xs sm:text-sm transition cursor-pointer">الرسوم</button>
+          <button id="tabSettingsBtn" onclick="switchAdminTab('settings')" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 font-bold text-xs sm:text-sm transition cursor-pointer">إعدادات</button>
+          <button onclick="openAddModal()" class="px-5 py-2.5 rounded-xl yellow-gradient text-black font-extrabold text-xs sm:text-sm hover:brightness-105 transition cursor-pointer">+ إضافة مشترك جديد</button>
+        </div>
+      </div>
+
+      <!-- تبويب المشتركين -->
+      <div id="adminMembersTab" class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-panel rounded-2xl p-5">
+            <p class="text-xs font-bold text-zinc-400">إجمالي المشتركين</p>
+            <p id="statTotal" class="text-3xl font-extrabold text-emerald-400 mt-1">0</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-5">
+            <p class="text-xs font-bold text-zinc-400">اشتراكات فعالة</p>
+            <p id="statActive" class="text-3xl font-extrabold text-emerald-400 mt-1">0</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-5">
+            <p class="text-xs font-bold text-zinc-400">منتهية أو قريبة الانتهاء</p>
+            <p id="statExpired" class="text-3xl font-extrabold text-red-400 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 w-full">
+          <input id="searchInput" type="text" oninput="renderMembersCards()" placeholder="بحث بالاسم أو رقم الجوال..." class="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+          <select id="statusFilter" onchange="renderMembersCards()" class="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white">
+            <option value="all">كل الحالات</option>
+            <option value="active">نشط</option>
+            <option value="expiring">قارب على الانتهاء (3 أيام)</option>
+            <option value="expired">منتهي</option>
+            <option value="frozen">مجمّد</option>
+          </select>
+          <select id="dateFieldFilter" onchange="renderMembersCards()" class="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white">
+            <option value="startDate">حسب تاريخ الاشتراك</option>
+            <option value="endDate">حسب تاريخ الانتهاء</option>
+          </select>
+          <select id="dateModeFilter" onchange="toggleDateInputs(); renderMembersCards();" class="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white">
+            <option value="all">كل التواريخ</option>
+            <option value="month">حسب الشهر</option>
+            <option value="range">من – إلى</option>
+          </select>
+          <div id="dateValueContainer" class="flex items-center">
+            <span id="dateAllHint" class="text-xs text-zinc-500 px-2">بغض النظر عن التاريخ</span>
+            <input id="monthFilter" type="month" onchange="renderMembersCards()" class="hidden w-full px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+            <div id="rangeFilterWrap" class="hidden w-full flex items-center gap-1.5">
+              <input id="dateFromFilter" type="date" onchange="renderMembersCards()" class="w-1/2 px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-xs text-white" />
+              <input id="dateToFilter" type="date" onchange="renderMembersCards()" class="w-1/2 px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-xs text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div id="membersCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div id="emptyState" class="hidden glass-panel rounded-2xl py-12 px-4 text-center text-zinc-400 text-sm">
+          لا يوجد مشتركين مسجلين بعد. اضغط على <strong class="text-yellow-400">+ إضافة مشترك جديد</strong> للبدء.
+        </div>
+      </div>
+
+      <!-- تبويب الاشتراكات المجمّدة -->
+      <div id="adminFrozenTab" class="hidden space-y-6">
+        <div class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-extrabold text-white">الاشتراكات المجمّدة</h3>
+            <p class="text-xs text-zinc-400">العدّاد متوقف مؤقتاً — عند فك التجميد تُضاف الأيام المجمّدة تلقائياً إلى تاريخ الانتهاء</p>
+          </div>
+          <span id="frozenSummaryBadge" class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-extrabold bg-sky-950/80 text-sky-300 border border-sky-600/50">0 مشترك مجمّد</span>
+        </div>
+        <div id="frozenCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div id="frozenEmptyState" class="hidden glass-panel rounded-2xl py-12 px-4 text-center text-zinc-400 text-sm">
+          لا توجد اشتراكات مجمّدة حالياً.
+        </div>
+      </div>
+
+      <!-- تبويب سلة المحذوفات -->
+      <div id="adminTrashTab" class="hidden space-y-6">
+        <div class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-extrabold text-white">سلة المحذوفات</h3>
+            <p class="text-xs text-zinc-400">يمكنك استرجاع أي مشترك محذوف أو إفراغ السلة نهائياً</p>
+          </div>
+          <button
+            id="emptyTrashBtn"
+            onclick="emptyTrash()"
+            class="px-4 py-2.5 rounded-xl bg-red-950/90 hover:bg-red-900 text-red-200 border border-red-700/70 font-extrabold text-xs sm:text-sm transition cursor-pointer"
+          >
+            إفراغ السلة نهائياً
+          </button>
+        </div>
+
+        <div id="trashCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div id="trashEmptyState" class="hidden glass-panel rounded-2xl py-12 px-4 text-center text-zinc-400 text-sm">
+          سلة المحذوفات فارغة حالياً.
+        </div>
+      </div>
+
+      <!-- تبويب الرسوم -->
+      <div id="adminFeesTab" class="hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-panel rounded-2xl p-5">
+            <p class="text-xs font-bold text-zinc-400">دخل الشهر الحالي</p>
+            <p id="feeMonthTotal" class="text-3xl font-extrabold text-emerald-400 mt-1">0</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-5">
+            <p class="text-xs font-bold text-zinc-400">دخل السنة الحالية</p>
+            <p id="feeYearTotal" class="text-3xl font-extrabold text-yellow-400 mt-1">0</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-5">
+            <p class="text-xs font-bold text-zinc-400">إجمالي الباقي المستحق</p>
+            <p id="feeRemainingTotal" class="text-3xl font-extrabold text-red-400 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+            <h3 class="text-base font-extrabold text-white">تسجيل دفعة جديدة</h3>
+            <span id="feeSelectedMemberPlanBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-zinc-900 border border-yellow-500/30 text-yellow-400">نوع الاشتراك: -</span>
+          </div>
+
+          <form id="feePaymentForm" onsubmit="addFeePayment(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="relative">
+              <label for="feeMemberSearchInput" class="block text-xs font-bold text-zinc-300 mb-1">المشترك (بحث بالاسم أو الجوال)</label>
+              <input type="hidden" id="feeMemberSelect" value="" />
+              <input
+                id="feeMemberSearchInput"
+                type="text"
+                autocomplete="off"
+                placeholder="اكتب اسم المشترك أو رقم الجوال..."
+                oninput="handleFeeMemberSearchInput()"
+                onfocus="handleFeeMemberSearchInput()"
+                required
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white placeholder-zinc-500"
+              />
+              <div id="feeMemberSuggestions" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 max-h-60 overflow-y-auto rounded-xl bg-zinc-900 border border-yellow-500/40 shadow-2xl divide-y divide-zinc-800"></div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-zinc-300 mb-1">قيمة الاشتراك (ثابتة)</label>
+              <input id="feePlanAmount" type="text" inputmode="decimal" required readonly class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-extrabold text-yellow-400 cursor-not-allowed" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-zinc-300 mb-1">المبلغ المدفوع (أرقام فقط)</label>
+              <input id="feePaidAmount" type="text" inputmode="decimal" oninput="sanitizeDecimalInput(this)" required placeholder="كم دفع المشترك" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-zinc-300 mb-1">تاريخ الدفع</label>
+              <input id="feeDate" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+            </div>
+            <div class="flex items-end">
+              <button type="submit" class="w-full px-4 py-2.5 rounded-xl yellow-gradient text-black font-extrabold text-sm hover:brightness-105 transition cursor-pointer">حفظ الدفعة</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
+          <input id="feeSearchInput" type="text" oninput="renderFeesTab()" placeholder="ابحث باسم المشترك في سجل الرسوم..." class="flex-1 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white placeholder-zinc-500" />
+          <select id="feePeriodFilter" onchange="renderFeesTab()" class="px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white">
+            <option value="all">كل الدفعات</option>
+            <option value="month">الشهر الحالي</option>
+            <option value="year">السنة الحالية</option>
+            <option value="remaining">عليه باقي فقط</option>
+          </select>
+        </div>
+
+        <div id="feesListGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div id="feesEmptyState" class="hidden glass-panel rounded-2xl py-12 px-4 text-center text-zinc-400 text-sm">
+          لا توجد دفعات مسجلة بعد في قسم <strong class="text-yellow-400">الرسوم</strong>.
+        </div>
+      </div>
+
+      <!-- تبويب إعدادات -->
+      <div id="adminSettingsTab" class="hidden space-y-6">
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <div class="border-b border-zinc-800 pb-3.5">
+            <h3 class="text-base font-extrabold text-white">أسعار الاشتراكات (أرقام فقط)</h3>
+          </div>
+          <form id="planPricesForm" onsubmit="handlePlanPricesSave(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label for="pricePlan30Input" class="block text-xs font-bold text-zinc-300 mb-1">شهر (30 يوم)</label>
+              <input id="pricePlan30Input" type="text" inputmode="decimal" oninput="sanitizeDecimalInput(this)" required class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="pricePlan90Input" class="block text-xs font-bold text-zinc-300 mb-1">3 أشهر (90 يوم)</label>
+              <input id="pricePlan90Input" type="text" inputmode="decimal" oninput="sanitizeDecimalInput(this)" required class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="pricePlan365Input" class="block text-xs font-bold text-zinc-300 mb-1">سنة (365 يوم)</label>
+              <input id="pricePlan365Input" type="text" inputmode="decimal" oninput="sanitizeDecimalInput(this)" required class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+            </div>
+            <div class="flex items-end">
+              <button type="submit" class="w-full px-5 py-2.5 rounded-xl yellow-gradient text-black font-extrabold text-sm hover:brightness-105 transition cursor-pointer">حفظ الأسعار</button>
+            </div>
+          </form>
+          <p id="planPricesFeedback" class="hidden text-xs font-bold text-emerald-400"></p>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <div class="border-b border-zinc-800 pb-3.5">
+            <h3 class="text-base font-extrabold text-white">حساب الكابتن (اسم المستخدم وكلمة المرور)</h3>
+          </div>
+          <form id="adminCredsForm" onsubmit="saveAdminCredentials(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="adminUsernameInput" class="block text-xs font-bold text-zinc-300 mb-1">اسم المستخدم (User)</label>
+              <input
+                id="adminUsernameInput"
+                type="text"
+                required
+                placeholder="مثال: aboud"
+                class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white"
+                dir="ltr"
+              />
+            </div>
+            <div>
+              <label for="adminPasswordInput" class="block text-xs font-bold text-zinc-300 mb-1">كلمة المرور الجديدة (Password)</label>
+              <input
+                id="adminPasswordInput"
+                type="password"
+                minlength="4"
+                required
+                placeholder="أدخل كلمة المرور الجديدة"
+                class="w-full px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white"
+                dir="ltr"
+              />
+            </div>
+            <div class="flex items-end">
+              <button
+                type="submit"
+                class="w-full px-5 py-2.5 rounded-xl yellow-gradient text-black font-extrabold text-sm hover:brightness-105 transition cursor-pointer"
+              >
+                حفظ التغييرات
+              </button>
+            </div>
+          </form>
+          <p id="adminResetFeedback" class="hidden text-xs font-bold text-emerald-400"></p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- نافذة إضافة / تعديل مشترك -->
+  <div id="memberModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-panel rounded-3xl w-full max-w-md max-h-[92vh] overflow-y-auto p-6 space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <h3 id="modalTitle" class="text-lg font-extrabold text-white">إضافة مشترك جديد</h3>
+        <button onclick="closeModal()" class="text-zinc-400 hover:text-white text-xl font-bold px-2 cursor-pointer">×</button>
+      </div>
+      <form id="memberForm" onsubmit="saveMember(event)" class="space-y-3.5">
+        <input type="hidden" id="editMemberId" />
+        <input type="hidden" id="mAvatarUrl" />
+        <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-3">
+          <div class="flex items-center gap-3.5">
+            <div class="relative w-20 h-20 rounded-full overflow-hidden border-2 border-yellow-400/70 bg-zinc-950 shrink-0 select-none" id="cropViewport" style="touch-action: none;">
+              <img id="mAvatarPreview" src="" alt="صورة المشترك" class="w-full h-full object-cover hidden pointer-events-none" />
+              <canvas id="mAvatarCropCanvas" width="240" height="240" class="w-full h-full hidden cursor-grab active:cursor-grabbing"></canvas>
+              <div id="mAvatarFallback" class="w-full h-full flex items-center justify-center text-yellow-400 font-extrabold text-xl">؟</div>
+            </div>
+            <div class="flex-1 space-y-1.5 min-w-0">
+              <label class="block text-xs font-bold text-zinc-200">صورة المشترك (قص وتحريك وتكبير)</label>
+              <input id="mAvatarFile" type="file" accept="image/*" onchange="handleAvatarFileChange(this)" class="block w-full text-xs text-zinc-300 file:ml-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-yellow-400 file:text-black file:font-bold hover:file:bg-yellow-300 cursor-pointer" />
+              <p id="mAvatarInfo" class="text-[11px] text-zinc-400">اختر صورة لضبطها في المنتصف (تُضغط تلقائياً بالكيلوبايت).</p>
+            </div>
+          </div>
+
+          <div id="avatarControls" class="hidden pt-2 border-t border-zinc-800 space-y-2">
+            <div class="flex items-center gap-2 text-[11px] text-zinc-300">
+              <span class="w-14 font-bold shrink-0">تكبير:</span>
+              <input id="cropZoom" type="range" min="1" max="3" step="0.02" value="1" oninput="renderAvatarCrop()" class="flex-1 accent-yellow-400 cursor-pointer" />
+              <span id="cropZoomVal" class="w-10 text-left font-mono text-yellow-400">100%</span>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-zinc-300">
+              <span class="w-14 font-bold shrink-0">أفقي:</span>
+              <input id="cropX" type="range" min="-100" max="100" step="1" value="0" oninput="renderAvatarCrop()" class="flex-1 accent-yellow-400 cursor-pointer" />
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-zinc-300">
+              <span class="w-14 font-bold shrink-0">عمودي:</span>
+              <input id="cropY" type="range" min="-100" max="100" step="1" value="0" oninput="renderAvatarCrop()" class="flex-1 accent-yellow-400 cursor-pointer" />
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <button type="button" onclick="resetCropSliders()" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold cursor-pointer">توسيط الصورة</button>
+              <span class="text-[10px] text-zinc-400">تُحفظ بصيغة WebP خفيفة جداً</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">الاسم الكامل (حروف فقط)</label>
+          <input id="mName" type="text" required oninput="sanitizeNameInput(this)" placeholder="مثال: محمد خالد" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">ملاحظة سريعة (اختياري)</label>
+          <input id="mQuickNote" type="text" maxlength="120" placeholder="مثال: خزانة 14 · مراعاة أسفل الظهر" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">رقم الجوال / الواتساب (10 أرقام فقط)</label>
+          <input
+            id="mPhone"
+            type="text"
+            inputmode="numeric"
+            maxlength="10"
+            oninput="sanitizePhoneInput(this)"
+            required
+            placeholder="مثال: 0590000000"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white font-mono"
+            dir="ltr"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">مدة الاشتراك</label>
+          <select id="mPlan" onchange="handlePlanChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white">
+            <option value="30">شهر (30 يوم)</option>
+            <option value="90">3 أشهر (90 يوم)</option>
+            <option value="365">سنة (365 يوم)</option>
+            <option value="custom">تخصيص (أيام / أشهر)</option>
+          </select>
+        </div>
+        <div id="customPlanWrap" class="hidden grid grid-cols-2 gap-3 p-3 rounded-xl bg-zinc-900/70 border border-yellow-500/30">
+          <div>
+            <label class="block text-xs font-bold text-zinc-300 mb-1">العدد</label>
+            <input id="mCustomCount" type="number" min="1" step="1" value="1" oninput="syncEndDateFromPlan()" class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-zinc-300 mb-1">الوحدة</label>
+            <select id="mCustomUnit" onchange="syncEndDateFromPlan()" class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white">
+              <option value="days">أيام</option>
+              <option value="months">أشهر</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-zinc-300 mb-1">تاريخ البدء</label>
+            <input id="mStartDate" type="date" required onchange="syncEndDateFromPlan()" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-zinc-300 mb-1">تاريخ الانتهاء</label>
+            <input id="mEndDate" type="date" required onchange="updatePlanSummaryHint()" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+          </div>
+        </div>
+        <p id="mPlanSummaryHint" class="text-[11px] text-yellow-300/90 bg-zinc-900/70 border border-zinc-800 rounded-xl px-3 py-2"></p>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-bold cursor-pointer">إلغاء</button>
+          <button id="saveMemberBtn" type="submit" class="px-5 py-2.5 rounded-xl yellow-gradient text-black text-sm font-extrabold hover:brightness-105 cursor-pointer">حفظ البيانات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة تأكيد تجديد الاشتراك -->
+  <div id="renewModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <h3 class="text-lg font-extrabold text-white">تأكيد تجديد الاشتراك</h3>
+        <button onclick="closeRenewModal()" class="text-zinc-400 hover:text-white text-xl font-bold px-2 cursor-pointer">×</button>
+      </div>
+      <form id="renewForm" onsubmit="confirmRenewMember(event)" class="space-y-4">
+        <input type="hidden" id="renewMemberId" />
+        <p id="renewMemberInfo" class="text-sm text-zinc-300 font-semibold"></p>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">اختر مدة التجديد</label>
+          <select id="renewPlanSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white">
+            <option value="30">شهر (30 يوم)</option>
+            <option value="90">3 أشهر (90 يوم)</option>
+            <option value="365">سنة (365 يوم)</option>
+          </select>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeRenewModal()" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-bold cursor-pointer">إلغاء</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl yellow-gradient text-black text-sm font-extrabold hover:brightness-105 cursor-pointer">تأكيد التجديد</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل دفعة الرسوم -->
+  <div id="editFeeModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <h3 class="text-lg font-extrabold text-white">تعديل الدفعة</h3>
+        <button onclick="closeEditFeeModal()" class="text-zinc-400 hover:text-white text-xl font-bold px-2 cursor-pointer">×</button>
+      </div>
+      <form id="editFeeForm" onsubmit="saveEditedFeePayment(event)" class="space-y-4">
+        <input type="hidden" id="editFeeId" />
+        <p id="editFeeMemberInfo" class="text-sm text-zinc-300 font-semibold"></p>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">قيمة الاشتراك (ثابتة)</label>
+          <input id="editFeePlanAmount" type="text" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-extrabold text-yellow-400 cursor-not-allowed" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">المبلغ المدفوع (أرقام فقط)</label>
+          <input id="editFeePaidAmount" type="text" inputmode="decimal" oninput="sanitizeDecimalInput(this)" required class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">تاريخ الدفع</label>
+          <input id="editFeeDate" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-yellow-400 focus:outline-none text-sm text-white" />
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeEditFeeModal()" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-bold cursor-pointer">إلغاء</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl yellow-gradient text-black text-sm font-extrabold hover:brightness-105 cursor-pointer">حفظ التعديل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="border-t border-zinc-800/80 py-4 px-4 text-center text-xs text-zinc-500">
+    Aboud Gym — متصل بقاعدة البيانات السحابية
+  </footer>
+
+  <script>
+    const SUPABASE_URL = 'https://hgiwawwbxepzyhjwoqzn.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_kI9UmcCtJCnbPyEIxYaGWg_MCXHOZo6';
+
+    const sb = window.supabase && SUPABASE_ANON_KEY
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    const DEFAULT_PLAN_PRICES = { 30: 0, 90: 0, 365: 0 };
+    const SESSION_KEY = 'aboud_gym_logged_in';
+    const ADMIN_USERNAME_KEY = 'aboud_gym_admin_username';
+
+    let cache = {
+      admin: { username: '', displayName: 'الكابتن عبود' },
+      planPrices: { ...DEFAULT_PLAN_PRICES },
+      members: [],
+      fees: []
+    };
+
+    let currentAuthUser = null;
+    let currentAdminTab = 'members';
+    let supportsDeletedAtColumn = true;
+
+    function sanitizeNameInput(input) {
+      input.value = String(input.value || '')
+        .replace(/[0-9٠-٩۰-۹]/g, '')
+        .replace(/[^\p{L}\p{M}\s'.-]/gu, '')
+        .replace(/\s{2,}/g, ' ');
+    }
+    function isValidPersonName(name) {
+      const clean = String(name || '').trim();
+      return clean.length >= 2 && /^[\p{L}\p{M}\s'.-]+$/u.test(clean) && !/[0-9٠-٩۰-۹]/.test(clean);
+    }
+    function sanitizePhoneInput(input) {
+      input.value = String(input.value || '').replace(/\D/g, '').slice(0, 10);
+    }
+    function sanitizeDecimalInput(input) {
+      let v = String(input.value || '').replace(/[^0-9.]/g, '');
+      const parts = v.split('.');
+      if (parts.length > 2) v = `${parts[0]}.${parts.slice(1).join('')}`;
+      input.value = v;
+    }
+    function isValidPhone10(phone) {
+      return /^\d{10}$/.test(String(phone || '').trim());
+    }
+    function parseNonNegativeNumber(val) {
+      const n = Number(String(val ?? '').trim());
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    }
+
+    const AVATAR_BUCKET = 'member-avatars';
+    let cropSourceBitmap = null;
+    let avatarDirty = false;
+    let isDraggingCrop = false;
+    let dragStartX = 0, dragStartY = 0;
+
+    function resetAvatarCropper(existingUrl) {
+      cropSourceBitmap = null;
+      avatarDirty = false;
+      const fileInput = document.getElementById('mAvatarFile');
+      if (fileInput) fileInput.value = '';
+      const controls = document.getElementById('avatarControls');
+      const canvas = document.getElementById('mAvatarCropCanvas');
+      const img = document.getElementById('mAvatarPreview');
+      const fb = document.getElementById('mAvatarFallback');
+      const info = document.getElementById('mAvatarInfo');
+
+      if (controls) controls.classList.add('hidden');
+      if (canvas) canvas.classList.add('hidden');
+      resetCropSliders(true);
+
+      if (existingUrl) {
+        if (img) { img.src = existingUrl; img.classList.remove('hidden'); }
+        if (fb) fb.classList.add('hidden');
+        if (info) info.textContent = 'صورة حالية محفوظة. اختر صورة جديدة لتغييرها أو قصّها.';
+      } else {
+        if (img) { img.removeAttribute('src'); img.classList.add('hidden'); }
+        if (fb) fb.classList.remove('hidden');
+        if (info) info.textContent = 'اختر صورة لضبطها في المنتصف (تُضغط تلقائياً بالكيلوبايت).';
+      }
+    }
+
+    function resetCropSliders(silent = false) {
+      const z = document.getElementById('cropZoom');
+      const x = document.getElementById('cropX');
+      const y = document.getElementById('cropY');
+      if (z) z.value = '1';
+      if (x) x.value = '0';
+      if (y) y.value = '0';
+      if (!silent) renderAvatarCrop();
+    }
+
+    async function handleAvatarFileChange(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      try {
+        cropSourceBitmap = await createImageBitmap(file);
+        avatarDirty = true;
+        document.getElementById('mAvatarPreview')?.classList.add('hidden');
+        document.getElementById('mAvatarFallback')?.classList.add('hidden');
+        document.getElementById('mAvatarCropCanvas')?.classList.remove('hidden');
+        document.getElementById('avatarControls')?.classList.remove('hidden');
+        resetCropSliders(true);
+        renderAvatarCrop();
+      } catch (err) {
+        alert('تعذّر قراءة الصورة المختارة.');
+      }
+    }
+
+    function renderAvatarCrop() {
+      const canvas = document.getElementById('mAvatarCropCanvas');
+      if (!canvas || !cropSourceBitmap) return;
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      const zoom = Number(document.getElementById('cropZoom')?.value || 1);
+      const offsetX = Number(document.getElementById('cropX')?.value || 0);
+      const offsetY = Number(document.getElementById('cropY')?.value || 0);
+      const zoomVal = document.getElementById('cropZoomVal');
+      if (zoomVal) zoomVal.textContent = `${Math.round(zoom * 100)}%`;
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, size, size);
+
+      const bw = cropSourceBitmap.width;
+      const bh = cropSourceBitmap.height;
+      const baseScale = Math.max(size / bw, size / bh);
+      const scale = baseScale * zoom;
+      const drawW = bw * scale;
+      const drawH = bh * scale;
+      const maxShiftX = Math.max(0, (drawW - size) / 2);
+      const maxShiftY = Math.max(0, (drawH - size) / 2);
+      const dx = (size - drawW) / 2 + (offsetX / 100) * maxShiftX;
+      const dy = (size - drawH) / 2 + (offsetY / 100) * maxShiftY;
+      ctx.drawImage(cropSourceBitmap, dx, dy, drawW, drawH);
+
+      canvas.toBlob((blob) => {
+        const info = document.getElementById('mAvatarInfo');
+        if (blob && info) {
+          const kb = Math.max(1, Math.round(blob.size / 1024));
+          info.textContent = `جاهزة للرفع: ~${kb} KB (WebP) — اسحب أو استخدم الأشرطة للتوسيط`;
+        }
+      }, 'image/webp', 0.72);
+    }
+
+    async function exportCroppedAvatarBlob(outSize = 320, quality = 0.72) {
+      if (!cropSourceBitmap) return null;
+      const off = document.createElement('canvas');
+      off.width = outSize;
+      off.height = outSize;
+      const ctx = off.getContext('2d');
+      const zoom = Number(document.getElementById('cropZoom')?.value || 1);
+      const offsetX = Number(document.getElementById('cropX')?.value || 0);
+      const offsetY = Number(document.getElementById('cropY')?.value || 0);
+      const bw = cropSourceBitmap.width;
+      const bh = cropSourceBitmap.height;
+      const scale = Math.max(outSize / bw, outSize / bh) * zoom;
+      const drawW = bw * scale;
+      const drawH = bh * scale;
+      const maxShiftX = Math.max(0, (drawW - outSize) / 2);
+      const maxShiftY = Math.max(0, (drawH - outSize) / 2);
+      const dx = (outSize - drawW) / 2 + (offsetX / 100) * maxShiftX;
+      const dy = (outSize - drawH) / 2 + (offsetY / 100) * maxShiftY;
+      ctx.drawImage(cropSourceBitmap, dx, dy, drawW, drawH);
+      return await new Promise((resolve) => off.toBlob((b) => resolve(b), 'image/webp', quality));
+    }
+
+    async function uploadMemberAvatar(memberId, blob) {
+      if (!blob || !sb) return null;
+      const path = `${memberId}.webp`;
+      const { error } = await sb.storage.from(AVATAR_BUCKET).upload(path, blob, {
+        contentType: 'image/webp',
+        upsert: true
+      });
+      if (error) throw error;
+      const { data } = sb.storage.from(AVATAR_BUCKET).getPublicUrl(path);
+      return `${data.publicUrl}?v=${Date.now()}`;
+    }
+
+    (function bindCropDrag() {
+      const attach = () => {
+        const c = document.getElementById('mAvatarCropCanvas');
+        if (!c || c.dataset.bound) return;
+        c.dataset.bound = '1';
+        c.addEventListener('pointerdown', (e) => {
+          if (!cropSourceBitmap) return;
+          isDraggingCrop = true;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          c.setPointerCapture(e.pointerId);
+        });
+        c.addEventListener('pointermove', (e) => {
+          if (!isDraggingCrop) return;
+          const dx = e.clientX - dragStartX;
+          const dy = e.clientY - dragStartY;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          const sx = document.getElementById('cropX');
+          const sy = document.getElementById('cropY');
+          if (sx) sx.value = String(Math.max(-100, Math.min(100, Number(sx.value) + dx * 1.6)));
+          if (sy) sy.value = String(Math.max(-100, Math.min(100, Number(sy.value) + dy * 1.6)));
+          renderAvatarCrop();
+        });
+        c.addEventListener('pointerup', () => { isDraggingCrop = false; });
+        c.addEventListener('pointercancel', () => { isDraggingCrop = false; });
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
+      else attach();
+    })();
+
+    function toggleDateInputs() {
+      const mode = document.getElementById('dateModeFilter')?.value || 'all';
+      document.getElementById('dateAllHint')?.classList.toggle('hidden', mode !== 'all');
+      document.getElementById('monthFilter')?.classList.toggle('hidden', mode !== 'month');
+      document.getElementById('rangeFilterWrap')?.classList.toggle('hidden', mode !== 'range');
+    }
+
+    function matchesDateFilter(m) {
+      const mode = document.getElementById('dateModeFilter')?.value || 'all';
+      if (mode === 'all') return true;
+      const field = document.getElementById('dateFieldFilter')?.value || 'startDate';
+      const val = String(m[field] || '');
+      if (!val) return false;
+      if (mode === 'month') {
+        const monthVal = document.getElementById('monthFilter')?.value || '';
+        return !monthVal || val.startsWith(monthVal);
+      }
+      if (mode === 'range') {
+        const fromVal = document.getElementById('dateFromFilter')?.value || '';
+        const toVal = document.getElementById('dateToFilter')?.value || '';
+        if (fromVal && val < fromVal) return false;
+        if (toVal && val > toVal) return false;
+        return true;
+      }
+      return true;
+    }
+
+    function mapMemberRow(r) {
+      return {
+        id: r.id,
+        role: r.role || 'member',
+        name: r.name,
+        phone: String(r.phone || '').replace(/\D/g, '').slice(0, 10),
+        avatarUrl: r.avatar_url || '',
+        planDays: Number(r.plan_days || 30),
+        startDate: r.start_date || '',
+        endDate: r.end_date || '',
+        frozenAt: r.frozen_at || null,
+        freezeReason: r.freeze_reason || '',
+        quickNote: r.quick_note || '',
+        deletedAt: r.deleted_at || null
+      };
+    }
+
+    const FROZEN_FALLBACK_KEY = 'aboud_gym_frozen_fallback_v1';
+    function loadFrozenFallback() {
+      try {
+        const raw = localStorage.getItem(FROZEN_FALLBACK_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) { return {}; }
+    }
+    function saveFrozenFallback(mapObj) {
+      try { localStorage.setItem(FROZEN_FALLBACK_KEY, JSON.stringify(mapObj || {})); } catch (_) {}
+    }
+    function setMemberFrozenLocal(id, frozenAt, freezeReason) {
+      const mapObj = loadFrozenFallback();
+      if (frozenAt) mapObj[id] = { frozenAt, freezeReason: freezeReason || '' };
+      else delete mapObj[id];
+      saveFrozenFallback(mapObj);
+    }
+
+    async function syncPublicSettings() {
+      if (!sb) return;
+      const res = await sb.from('settings').select('id, value').in('id', ['plan_prices']);
+      if (!res.error && Array.isArray(res.data)) {
+        for (const row of res.data) {
+          if (row.id === 'plan_prices' && row.value) {
+            cache.planPrices = {
+              30: Math.max(0, Number(row.value['30'] ?? 0) || 0),
+              90: Math.max(0, Number(row.value['90'] ?? 0) || 0),
+              365: Math.max(0, Number(row.value['365'] ?? 0) || 0)
+            };
+          }
+        }
+      }
+    }
+
+    async function syncProtectedData() {
+      if (!sb || !currentAuthUser) return;
+      const [membersRes, feesRes] = await Promise.all([
+        sb.from('members').select('*').order('created_at', { ascending: false }),
+        sb.from('fees').select('*').order('created_at', { ascending: false })
+      ]);
+
+      if (!membersRes.error && Array.isArray(membersRes.data)) {
+        supportsDeletedAtColumn = membersRes.data.length === 0 || Object.prototype.hasOwnProperty.call(membersRes.data[0], 'deleted_at');
+        const fallbackMap = loadFrozenFallback();
+        cache.members = membersRes.data.map((r) => {
+          const m = mapMemberRow(r);
+          if (!m.frozenAt && fallbackMap[m.id]?.frozenAt) {
+            m.frozenAt = fallbackMap[m.id].frozenAt;
+            m.freezeReason = fallbackMap[m.id].freezeReason || '';
+          }
+          return m;
+        });
+      }
+
+      if (!feesRes.error && Array.isArray(feesRes.data)) {
+        cache.fees = feesRes.data.map((r) => ({
+          id: r.id,
+          memberId: r.member_id,
+          memberName: r.member_name || '',
+          planLabel: r.plan_label || '',
+          planAmount: Number(r.plan_amount || 0),
+          paidAmount: Number(r.paid_amount || 0),
+          paidDate: r.paid_date || ''
+        }));
+      }
+    }
+
+    function getFrozenMembers() { return cache.members.filter((m) => !m.deletedAt && m.role !== 'admin' && Boolean(m.frozenAt)); }
+    function getActiveMembers() { return cache.members.filter((m) => !m.deletedAt && m.role !== 'admin' && !m.frozenAt); }
+    function getTrashedMembers() { return cache.members.filter((m) => Boolean(m.deletedAt) && m.role !== 'admin'); }
+
+    async function saveSettingRow(id, value) {
+      if (id === 'plan_prices') cache.planPrices = value;
+      if (!sb) return;
+      const { error } = await sb.from('settings').upsert({ id, value, updated_at: new Date().toISOString() });
+      if (error) alert('تعذر الحفظ في قاعدة البيانات: ' + error.message);
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      loginError.classList.add('hidden');
+      if (!sb) return;
+
+      const username = String(loginEmail.value || '').trim();
+      const password = String(loginPassword.value || '');
+
+      if (!username || !password) {
+        loginError.textContent = 'أدخل اسم المستخدم وكلمة المرور.';
+        loginError.classList.remove('hidden');
+        return;
+      }
+
+      const { data: isValid, error } = await sb.rpc('verify_admin_login', {
+        p_username: username,
+        p_password: password
+      });
+
+      if (error || !isValid) {
+        loginError.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة.';
+        loginError.classList.remove('hidden');
+        return;
+      }
+
+      localStorage.setItem(SESSION_KEY, '1');
+      localStorage.setItem(ADMIN_USERNAME_KEY, username);
+      cache.admin.username = username;
+      currentAuthUser = { id: 'admin-local', username };
+      await syncPublicSettings();
+      await syncProtectedData();
+      showView('admin');
+    }
+
+    function logout() {
+      localStorage.removeItem(SESSION_KEY);
+      currentAuthUser = null;
+      cache.members = [];
+      cache.fees = [];
+      loginForm.reset();
+      showView('login');
+    }
+
+    function getTodayDateStr() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+    function addDaysToDateStr(dateStr, days) {
+      const parts = String(dateStr || '').split('-').map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return getTodayDateStr();
+      const [year, month, day] = parts;
+      const utcDate = new Date(Date.UTC(year, month - 1, day));
+      if (Number.isNaN(utcDate.getTime())) return getTodayDateStr();
+      utcDate.setUTCDate(utcDate.getUTCDate() + Number(days || 0));
+      return utcDate.toISOString().slice(0, 10);
+    }
+    function resolvePlanDays(planDays, startDateStr, endDateStr) {
+      const num = Number(planDays || 0);
+      if (num === 30 || num === 90 || num === 365) return num;
+      if (num > 0) return num;
+      if (startDateStr && endDateStr) {
+        const diff = Math.round((new Date(`${endDateStr}T00:00:00`) - new Date(`${startDateStr}T00:00:00`)) / 86400000);
+        if (diff >= 350) return 365;
+        if (diff >= 80) return 90;
+      }
+      return 30;
+    }
+    function getPlanLabel(planDays, startDateStr, endDateStr) {
+      const d = resolvePlanDays(planDays, startDateStr, endDateStr);
+      return d === 30 ? 'شهر (30 يوم)' : d === 90 ? '3 أشهر (90 يوم)' : d === 365 ? 'سنة (365 يوم)' : `${d} يوم`;
+    }
+    function getPriceForPlanDays(planDays) {
+      const d = Number(planDays || 30);
+      return d === 90 ? Number(cache.planPrices[90] || 0) : d === 365 ? Number(cache.planPrices[365] || 0) : Number(cache.planPrices[30] || 0);
+    }
+    function getFixedMemberSubscriptionPrice(m) {
+      return getPriceForPlanDays(resolvePlanDays(m?.planDays, m?.startDate, m?.endDate));
+    }
+    function formatMoney(val) {
+      const n = Number(val || 0);
+      return Number.isInteger(n) ? String(n) : n.toFixed(2);
+    }
+
+    async function handlePlanPricesSave(e) {
+      e.preventDefault();
+      const p30 = parseNonNegativeNumber(pricePlan30Input.value);
+      const p90 = parseNonNegativeNumber(pricePlan90Input.value);
+      const p365 = parseNonNegativeNumber(pricePlan365Input.value);
+      if (p30 === null || p90 === null || p365 === null) return alert('يرجى إدخال أرقام صحيحة فقط للأسعار.');
+      await saveSettingRow('plan_prices', { 30: p30, 90: p90, 365: p365 });
+      planPricesFeedback.textContent = 'تم حفظ أسعار الاشتراكات في قاعدة البيانات.';
+      planPricesFeedback.classList.remove('hidden');
+    }
+
+    function showView(viewName) {
+      loginView.classList.add('hidden');
+      adminView.classList.add('hidden');
+      topActions.classList.add('hidden');
+      topActions.classList.remove('flex');
+
+      if (viewName === 'admin') {
+        headerInner.classList.replace('justify-center', 'justify-between');
+        adminView.classList.remove('hidden');
+        topActions.classList.remove('hidden');
+        topActions.classList.add('flex');
+        currentUserBadge.textContent = cache.admin.displayName;
+        updateTrashBadge();
+        switchAdminTab(currentAdminTab);
+      } else {
+        headerInner.classList.replace('justify-between', 'justify-center');
+        loginView.classList.remove('hidden');
+      }
+    }
+
+    function updateTrashBadge() {
+      const count = getTrashedMembers().length;
+      trashCountBadge.textContent = String(count);
+      emptyTrashBtn.disabled = count === 0;
+      emptyTrashBtn.classList.toggle('opacity-50', count === 0);
+      emptyTrashBtn.classList.toggle('cursor-not-allowed', count === 0);
+
+      const frozenCount = getFrozenMembers().length;
+      const fBadge = document.getElementById('frozenCountBadge');
+      const fSummary = document.getElementById('frozenSummaryBadge');
+      if (fBadge) fBadge.textContent = String(frozenCount);
+      if (fSummary) fSummary.textContent = `${frozenCount} مشترك مجمّد`;
+    }
+
+    function switchAdminTab(tabName) {
+      currentAdminTab = ['frozen', 'trash', 'fees', 'settings'].includes(tabName) ? tabName : 'members';
+      const active = 'px-4 py-2.5 rounded-xl yellow-gradient text-black font-extrabold text-xs sm:text-sm transition cursor-pointer';
+      const idle = 'px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 font-bold text-xs sm:text-sm transition cursor-pointer';
+
+      adminMembersTab.classList.add('hidden');
+      adminFrozenTab.classList.add('hidden');
+      adminTrashTab.classList.add('hidden');
+      adminFeesTab.classList.add('hidden');
+      adminSettingsTab.classList.add('hidden');
+      tabMembersBtn.className = idle;
+      tabFrozenBtn.className = idle;
+      tabTrashBtn.className = idle;
+      tabFeesBtn.className = idle;
+      tabSettingsBtn.className = idle;
+
+      if (currentAdminTab === 'frozen') {
+        adminFrozenTab.classList.remove('hidden');
+        tabFrozenBtn.className = active;
+        renderFrozenCards();
+      } else if (currentAdminTab === 'trash') {
+        adminTrashTab.classList.remove('hidden');
+        tabTrashBtn.className = active;
+        renderTrashCards();
+      } else if (currentAdminTab === 'fees') {
+        adminFeesTab.classList.remove('hidden');
+        tabFeesBtn.className = active;
+        populateFeeMemberSelect();
+        renderFeesTab();
+      } else if (currentAdminTab === 'settings') {
+        adminSettingsTab.classList.remove('hidden');
+        tabSettingsBtn.className = active;
+        renderSettingsTab();
+      } else {
+        adminMembersTab.classList.remove('hidden');
+        tabMembersBtn.className = active;
+        renderAdminDashboard();
+      }
+    }
+
+    async function saveAdminCredentials(e) {
+      e.preventDefault();
+      const username = String(document.getElementById('adminUsernameInput')?.value || '').trim();
+      const password = String(document.getElementById('adminPasswordInput')?.value || '');
+      if (!username || password.length < 4) return alert('أدخل اسم مستخدم وكلمة مرور (4 أحرف على الأقل).');
+      if (!sb) return alert('تعذر الاتصال بقاعدة البيانات.');
+
+      const { error } = await sb.rpc('update_admin_login', {
+        p_username: username,
+        p_password: password
+      });
+
+      const fb = document.getElementById('adminResetFeedback');
+      if (error) {
+        if (fb) {
+          fb.className = 'text-xs font-bold text-red-400';
+          fb.textContent = 'تعذر التحديث: ' + error.message;
+          fb.classList.remove('hidden');
+        }
+        return;
+      }
+
+      cache.admin.username = username;
+      localStorage.setItem(ADMIN_USERNAME_KEY, username);
+      if (document.getElementById('adminPasswordInput')) {
+        document.getElementById('adminPasswordInput').value = '';
+      }
+      if (fb) {
+        fb.className = 'text-xs font-bold text-emerald-400';
+        fb.textContent = 'تم تحديث اسم المستخدم وكلمة المرور بنجاح في قاعدة البيانات.';
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function renderSettingsTab() {
+      pricePlan30Input.value = String(cache.planPrices[30]);
+      pricePlan90Input.value = String(cache.planPrices[90]);
+      pricePlan365Input.value = String(cache.planPrices[365]);
+
+      const userEl = document.getElementById('adminUsernameInput');
+      const passEl = document.getElementById('adminPasswordInput');
+      if (userEl) userEl.value = cache.admin.username || localStorage.getItem(ADMIN_USERNAME_KEY) || '';
+      if (passEl) passEl.value = '';
+      const fb = document.getElementById('adminResetFeedback');
+      if (fb) { fb.textContent = ''; fb.classList.add('hidden'); }
+    }
+
+    function calcDaysRemaining(endDateStr) {
+      const diff = new Date(`${endDateStr}T00:00:00`) - new Date(`${getTodayDateStr()}T00:00:00`);
+      return Number.isNaN(diff) ? 0 : Math.ceil(diff / 86400000);
+    }
+    function getSubscriptionMeta(endDateStr, frozenAt = null) {
+      const days = calcDaysRemaining(endDateStr);
+      if (frozenAt) {
+        return { key: 'frozen', days, label: 'مجمّد', badgeClass: 'bg-sky-950/85 text-sky-300 border border-sky-600/60' };
+      }
+      if (days < 0) return { key: 'expired', days, label: 'منتهي', badgeClass: 'bg-red-950/80 text-red-400 border border-red-700/60' };
+      if (days <= 5) return { key: 'expiring', days, label: 'ينتهي قريباً', badgeClass: 'bg-yellow-950/80 text-yellow-400 border border-yellow-600/60' };
+      return { key: 'active', days, label: 'نشط', badgeClass: 'bg-emerald-950/80 text-emerald-400 border border-emerald-700/60' };
+    }
+
+    function renderAdminDashboard() {
+      const activeMembers = getActiveMembers();
+      const frozenMembers = getFrozenMembers();
+      let active = 0, nonActive = 0;
+      activeMembers.forEach((m) => {
+        const key = getSubscriptionMeta(m.endDate, m.frozenAt).key;
+        if (key === 'active') active++;
+        else nonActive++;
+      });
+      statTotal.textContent = String(activeMembers.length + frozenMembers.length);
+      statActive.textContent = String(active);
+      statExpired.textContent = String(nonActive);
+      updateTrashBadge();
+      renderMembersCards();
+    }
+
+    function renderMembersCards() {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const filter = statusFilter.value;
+      const list = getActiveMembers().filter((m) => {
+        const meta = getSubscriptionMeta(m.endDate);
+        return (filter === 'all' || meta.key === filter)
+          && (!q || `${m.name} ${m.phone}`.toLowerCase().includes(q))
+          && matchesDateFilter(m);
+      });
+      membersCardsGrid.innerHTML = '';
+      emptyState.classList.toggle('hidden', list.length > 0);
+
+      list.forEach((m) => {
+        const meta = getSubscriptionMeta(m.endDate, m.frozenAt);
+        const frozenDays = m.frozenAt ? Math.max(0, Math.ceil((new Date(`${getTodayDateStr()}T00:00:00`) - new Date(`${String(m.frozenAt).slice(0, 10)}T00:00:00`)) / 86400000)) : 0;
+        const daysText = m.frozenAt
+          ? `متوقف منذ ${frozenDays} يوم${m.freezeReason ? ` · ${m.freezeReason}` : ''}`
+          : (meta.days < 0 ? `منتهي منذ ${Math.abs(meta.days)} يوم` : `${meta.days} يوم متبقي`);
+        const noteText = m.quickNote ? escapeHtml(m.quickNote) : 'إضافة ملاحظة سريعة...';
+        const noteCls = m.quickNote ? 'text-yellow-200' : 'text-zinc-500 italic';
+        const freezeBtn = m.frozenAt
+          ? `<button onclick="unfreezeMember('${m.id}')" class="py-2 rounded-xl bg-sky-950/85 hover:bg-sky-900 text-sky-300 border border-sky-600/60 text-xs font-bold cursor-pointer">فك التجميد</button>`
+          : `<button onclick="freezeMember('${m.id}')" class="py-2 rounded-xl bg-sky-950/60 hover:bg-sky-900/80 text-sky-300 border border-sky-700/50 text-xs font-bold cursor-pointer">تجميد</button>`;
+        const renewBtn = m.frozenAt
+          ? `<button disabled title="فك التجميد أولاً" class="py-2 rounded-xl bg-zinc-900 text-zinc-500 border border-zinc-800 text-xs font-bold cursor-not-allowed opacity-60">تجديد اشتراك</button>`
+          : `<button onclick="openRenewModal('${m.id}')" class="py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 text-xs font-bold cursor-pointer">تجديد اشتراك</button>`;
+
+        const card = document.createElement('div');
+        card.className = 'glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-yellow-400/50 transition';
+        card.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                ${m.avatarUrl
+                  ? `<img src="${escapeHtml(m.avatarUrl)}" alt="${escapeHtml(m.name)}" class="w-12 h-12 rounded-full object-cover border border-yellow-400/50 shrink-0" />`
+                  : `<div class="w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-yellow-400 font-extrabold text-base shrink-0">${escapeHtml((m.name || 'م').slice(0, 1))}</div>`
+                }
+                <h3 class="text-base font-extrabold text-white truncate">${escapeHtml(m.name)}</h3>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${meta.badgeClass}">${meta.label}</span>
+            </div>
+            <div id="noteBox_${m.id}" onclick="startInlineNoteEdit('${m.id}')" class="px-3 py-2 rounded-xl bg-zinc-950/80 border border-zinc-800/90 hover:border-yellow-500/40 text-xs ${noteCls} cursor-pointer transition flex items-center justify-between gap-2" title="انقر لتعديل الملاحظة السريعة">
+              <span class="truncate">📝 ${noteText}</span>
+              <span class="text-[10px] text-zinc-500 shrink-0">تعديل</span>
+            </div>
+            <div class="space-y-2 text-xs bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+              <div class="flex justify-between"><span class="text-zinc-400">رقم الجوال:</span><span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(m.phone || '-')}</span></div>
+              <div class="flex justify-between pt-1.5 border-t border-zinc-800/80"><span class="text-zinc-400">ينتهي في:</span><span class="font-bold text-zinc-100">${escapeHtml(m.endDate)} (${escapeHtml(daysText)})</span></div>
+            </div>
+          </div>
+          <div class="space-y-2 pt-1">
+            <div class="grid grid-cols-2 gap-2">
+              ${freezeBtn}
+              ${renewBtn}
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openEditModal('${m.id}')" class="py-2 rounded-xl bg-yellow-950/80 hover:bg-yellow-900 text-yellow-300 border border-yellow-600/60 text-xs font-bold cursor-pointer">تعديل</button>
+              <button onclick="moveMemberToTrash('${m.id}')" class="py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-800/60 text-xs font-bold cursor-pointer">حذف</button>
+            </div>
+          </div>
+        `;
+        membersCardsGrid.appendChild(card);
+      });
+    }
+
+    function renderTrashCards() {
+      const list = getTrashedMembers();
+      trashCardsGrid.innerHTML = '';
+      trashEmptyState.classList.toggle('hidden', list.length > 0);
+      updateTrashBadge();
+
+      list.forEach((m) => {
+        const deletedLabel = m.deletedAt ? String(m.deletedAt).slice(0, 10) : '-';
+        const card = document.createElement('div');
+        card.className = 'glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 border-red-900/40';
+        card.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-base font-extrabold text-white">${escapeHtml(m.name)}</h3>
+              <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-950/80 text-red-300 border border-red-800/60">في السلة</span>
+            </div>
+            <div class="space-y-2 text-xs bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+              <div class="flex justify-between"><span class="text-zinc-400">رقم الجوال:</span><span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(m.phone || '-')}</span></div>
+              <div class="flex justify-between"><span class="text-zinc-400">تاريخ الحذف:</span><span class="font-bold text-zinc-300">${escapeHtml(deletedLabel)}</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="restoreMember('${m.id}')" class="py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 text-xs font-bold cursor-pointer">استرجاع</button>
+            <button onclick="deleteMemberPermanently('${m.id}')" class="py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-800/60 text-xs font-bold cursor-pointer">حذف نهائي</button>
+          </div>
+        `;
+        trashCardsGrid.appendChild(card);
+      });
+    }
+
+    function openAddModal() {
+      modalTitle.textContent = 'إضافة مشترك جديد';
+      memberForm.reset();
+      editMemberId.value = '';
+      if (document.getElementById('mAvatarUrl')) document.getElementById('mAvatarUrl').value = '';
+      resetAvatarCropper('');
+      const today = getTodayDateStr();
+      mPlan.value = '30';
+      document.getElementById('mCustomCount').value = '1';
+      document.getElementById('mCustomUnit').value = 'days';
+      document.getElementById('customPlanWrap').classList.add('hidden');
+      mStartDate.removeAttribute('min');
+      mStartDate.value = today;
+      mEndDate.removeAttribute('min');
+      mEndDate.value = addDaysToDateStr(today, 30);
+      memberModal.classList.remove('hidden');
+    }
+
+    function openEditModal(id) {
+      const m = getActiveMembers().find((x) => x.id === id);
+      if (!m) return;
+      const today = getTodayDateStr();
+      modalTitle.textContent = 'تعديل بيانات المشترك';
+      editMemberId.value = m.id;
+      if (document.getElementById('mAvatarUrl')) document.getElementById('mAvatarUrl').value = m.avatarUrl || '';
+      resetAvatarCropper(m.avatarUrl || '');
+      mName.value = m.name;
+      sanitizeNameInput(mName);
+      const qn = document.getElementById('mQuickNote');
+      if (qn) qn.value = m.quickNote || '';
+      mPhone.value = String(m.phone || '').replace(/\D/g, '').slice(0, 10);
+      const resolvedDays = resolvePlanDays(m.planDays, m.startDate, m.endDate);
+      if ([30, 90, 365].includes(resolvedDays)) {
+        mPlan.value = String(resolvedDays);
+        document.getElementById('customPlanWrap').classList.add('hidden');
+      } else {
+        mPlan.value = 'custom';
+        document.getElementById('customPlanWrap').classList.remove('hidden');
+        if (resolvedDays % 30 === 0 && resolvedDays >= 30) {
+          document.getElementById('mCustomUnit').value = 'months';
+          document.getElementById('mCustomCount').value = String(resolvedDays / 30);
+        } else {
+          document.getElementById('mCustomUnit').value = 'days';
+          document.getElementById('mCustomCount').value = String(Math.max(1, resolvedDays));
+        }
+      }
+      const startVal = m.startDate || today;
+      mStartDate.removeAttribute('min');
+      mStartDate.value = startVal;
+      mEndDate.removeAttribute('min');
+      mEndDate.value = m.endDate || addDaysToDateStr(startVal, resolvedDays);
+      updatePlanSummaryHint();
+      memberModal.classList.remove('hidden');
+    }
+
+    function closeModal() { memberModal.classList.add('hidden'); }
+    function getSelectedPlanDays() {
+      if (mPlan.value === 'custom') {
+        const count = Math.max(1, Math.floor(Number(document.getElementById('mCustomCount')?.value || 1)));
+        const unit = document.getElementById('mCustomUnit')?.value || 'days';
+        return unit === 'months' ? count * 30 : count;
+      }
+      return Number(mPlan.value || 30);
+    }
+
+    function handlePlanChange() {
+      const wrap = document.getElementById('customPlanWrap');
+      if (wrap) wrap.classList.toggle('hidden', mPlan.value !== 'custom');
+      syncEndDateFromPlan();
+    }
+
+    function updatePlanSummaryHint() {
+      const hint = document.getElementById('mPlanSummaryHint');
+      if (!hint || !mStartDate?.value || !mEndDate?.value) return;
+      const sParts = mStartDate.value.split('-').map(Number);
+      const eParts = mEndDate.value.split('-').map(Number);
+      if (sParts.length === 3 && eParts.length === 3) {
+        const sUtc = Date.UTC(sParts[0], sParts[1] - 1, sParts[2]);
+        const eUtc = Date.UTC(eParts[0], eParts[1] - 1, eParts[2]);
+        const diffDays = Math.round((eUtc - sUtc) / 86400000);
+        hint.textContent = `الأيام الفعلية المحتسبة: ${diffDays} يوم`;
+      }
+    }
+
+    function syncEndDateFromPlan() {
+      if (!mStartDate.value) return;
+      mEndDate.removeAttribute('min');
+      if (mPlan.value === 'custom') {
+        const count = Math.max(1, Math.floor(Number(document.getElementById('mCustomCount')?.value || 1)));
+        const unit = document.getElementById('mCustomUnit')?.value || 'days';
+        const totalDays = unit === 'months' ? count * 30 : count;
+        mEndDate.value = addDaysToDateStr(mStartDate.value, totalDays);
+        return;
+      }
+      mEndDate.value = addDaysToDateStr(mStartDate.value, getSelectedPlanDays());
+      updatePlanSummaryHint();
+    }
+
+    async function saveMember(e) {
+      e.preventDefault();
+      const saveBtn = document.getElementById('saveMemberBtn');
+      const setSaving = (saving) => {
+        if (!saveBtn) return;
+        saveBtn.disabled = saving;
+        saveBtn.textContent = saving ? 'جاري الحفظ...' : 'حفظ البيانات';
+        saveBtn.classList.toggle('opacity-60', saving);
+        saveBtn.classList.toggle('cursor-not-allowed', saving);
+      };
+
+      try {
+        const id = editMemberId.value || `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const existing = cache.members.find((m) => m.id === id);
+        const today = getTodayDateStr();
+        const name = String(mName.value || '').replace(/\s{2,}/g, ' ').trim();
+        const phone = String(mPhone.value || '').replace(/\D/g, '');
+        if (!isValidPersonName(name)) return alert('الاسم يجب أن يحتوي على حروف فقط بدون أرقام أو رموز.');
+        if (!isValidPhone10(phone)) return alert('رقم الجوال يجب أن يتكون من 10 أرقام بالضبط.');
+        const startDate = mStartDate.value;
+        const endDate = mEndDate.value;
+        if (endDate <= startDate) return alert('تاريخ الانتهاء يجب أن يكون بعد تاريخ البدء.');
+
+        setSaving(true);
+
+        let avatarUrl = document.getElementById('mAvatarUrl')?.value || existing?.avatarUrl || '';
+        if (avatarDirty && cropSourceBitmap) {
+          try {
+            const blob = await exportCroppedAvatarBlob(320, 0.72);
+            if (blob) avatarUrl = await uploadMemberAvatar(id, blob);
+          } catch (uploadErr) {
+            console.error('Avatar upload error:', uploadErr);
+            const proceed = confirm('تعذّر رفع الصورة (تأكد من وجود Bucket باسم member-avatars في Supabase Storage وصلاحيات الرفع).\nهل تريد حفظ بيانات المشترك بدون الصورة الآن؟\n\nالخطأ: ' + (uploadErr?.message || uploadErr));
+            if (!proceed) {
+              setSaving(false);
+              return;
+            }
+          }
+        }
+
+        const row = {
+          id,
+          role: 'member',
+          name,
+          phone,
+          avatar_url: avatarUrl || null,
+          quick_note: String(document.getElementById('mQuickNote')?.value || '').trim().slice(0, 120) || null,
+          frozen_at: existing?.frozenAt || null,
+          freeze_reason: existing?.freezeReason || null,
+          plan_days: getSelectedPlanDays(),
+          start_date: startDate,
+          end_date: endDate
+        };
+        if (supportsDeletedAtColumn) row.deleted_at = existing?.deletedAt || null;
+
+        if (sb) {
+          let res = await sb.from('members').upsert(row);
+          if (res.error && supportsDeletedAtColumn && /deleted_at/i.test(res.error.message)) {
+            supportsDeletedAtColumn = false;
+            delete row.deleted_at;
+            res = await sb.from('members').upsert(row);
+          }
+          if (res.error && /avatar_url/i.test(res.error.message)) {
+            delete row.avatar_url;
+            res = await sb.from('members').upsert(row);
+            if (!res.error) {
+              alert('تم حفظ بيانات المشترك، لكن عمود avatar_url غير موجود بعد في جدول members داخل Supabase.');
+            }
+          }
+          if (res.error) {
+            setSaving(false);
+            return alert('تعذر حفظ المشترك: ' + res.error.message);
+          }
+        }
+
+        const mapped = mapMemberRow({ ...row, avatar_url: avatarUrl || '', deleted_at: row.deleted_at || null });
+        const idx = cache.members.findIndex((m) => m.id === id);
+        idx >= 0 ? (cache.members[idx] = mapped) : cache.members.unshift(mapped);
+        closeModal();
+        currentAdminTab === 'fees' ? (populateFeeMemberSelect(), renderFeesTab()) : renderAdminDashboard();
+      } catch (err) {
+        console.error('saveMember error:', err);
+        alert('حدث خطأ أثناء الحفظ: ' + (err?.message || err));
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    async function freezeMember(id) {
+      const m = cache.members.find((x) => x.id === id);
+      if (!m) return;
+      const reason = prompt('سبب التجميد (اختياري: سفر، إصابة، امتحانات):', m.freezeReason || '');
+      if (reason === null) return;
+      const frozenAt = getTodayDateStr();
+      const cleanReason = String(reason || '').trim().slice(0, 60);
+      let columnMissing = false;
+      if (sb) {
+        const { error } = await sb.from('members').update({ frozen_at: frozenAt, freeze_reason: cleanReason || null }).eq('id', id);
+        if (error) {
+          if (/frozen_at|freeze_reason/i.test(error.message)) columnMissing = true;
+          else return alert('تعذر تجميد الاشتراك: ' + error.message);
+        }
+      }
+      m.frozenAt = frozenAt;
+      m.freezeReason = cleanReason;
+      setMemberFrozenLocal(id, frozenAt, cleanReason);
+      updateTrashBadge();
+      if (columnMissing) {
+        alert('تم نقل الاشتراك إلى تبويب «اشتراكات مجمّدة» محلياً.');
+      }
+      switchAdminTab('frozen');
+    }
+
+    async function unfreezeMember(id) {
+      const m = cache.members.find((x) => x.id === id);
+      if (!m || !m.frozenAt) return;
+      const startFreeze = String(m.frozenAt).slice(0, 10);
+      const today = getTodayDateStr();
+      const frozenDays = Math.max(0, Math.ceil((new Date(`${today}T00:00:00`) - new Date(`${startFreeze}T00:00:00`)) / 86400000));
+      const nextEnd = addDaysToDateStr(m.endDate || today, frozenDays);
+      if (sb) {
+        const { error } = await sb.from('members').update({ frozen_at: null, freeze_reason: null, end_date: nextEnd }).eq('id', id);
+        if (error && !/frozen_at|freeze_reason/i.test(error.message)) {
+          return alert('تعذر فك التجميد: ' + error.message);
+        }
+      }
+      m.frozenAt = null;
+      m.freezeReason = '';
+      m.endDate = nextEnd;
+      setMemberFrozenLocal(id, null, '');
+      updateTrashBadge();
+      switchAdminTab('members');
+    }
+
+    function renderFrozenCards() {
+      const list = getFrozenMembers();
+      const grid = document.getElementById('frozenCardsGrid');
+      const empty = document.getElementById('frozenEmptyState');
+      updateTrashBadge();
+      if (!grid || !empty) return;
+      grid.innerHTML = '';
+      empty.classList.toggle('hidden', list.length > 0);
+
+      list.forEach((m) => {
+        const startFreeze = String(m.frozenAt || getTodayDateStr()).slice(0, 10);
+        const frozenDays = Math.max(0, Math.ceil((new Date(`${getTodayDateStr()}T00:00:00`) - new Date(`${startFreeze}T00:00:00`)) / 86400000));
+        const card = document.createElement('div');
+        card.className = 'glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 border-sky-700/40';
+        card.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                ${m.avatarUrl
+                  ? `<img src="${escapeHtml(m.avatarUrl)}" alt="${escapeHtml(m.name)}" class="w-12 h-12 rounded-full object-cover border border-sky-400/50 shrink-0" />`
+                  : `<div class="w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-sky-300 font-extrabold text-base shrink-0">${escapeHtml((m.name || 'م').slice(0, 1))}</div>`
+                }
+                <h3 class="text-base font-extrabold text-white truncate">${escapeHtml(m.name)}</h3>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-sky-950/85 text-sky-300 border border-sky-600/60">مجمّد</span>
+            </div>
+            <div class="space-y-2 text-xs bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+              <div class="flex justify-between"><span class="text-zinc-400">رقم الجوال:</span><span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(m.phone || '-')}</span></div>
+              <div class="flex justify-between"><span class="text-zinc-400">تاريخ التجميد:</span><span class="font-bold text-sky-300">${escapeHtml(startFreeze)} (${frozenDays} يوم)</span></div>
+              <div class="flex justify-between gap-2"><span class="text-zinc-400">السبب:</span><span class="font-bold text-zinc-200 truncate">${escapeHtml(m.freezeReason || 'غير محدد')}</span></div>
+              <div class="flex justify-between pt-1.5 border-t border-zinc-800/80"><span class="text-zinc-400">الانتهاء الحالي:</span><span class="font-bold text-zinc-100">${escapeHtml(m.endDate || '-')}</span></div>
+            </div>
+          </div>
+          <div class="pt-1">
+            <button onclick="unfreezeMember('${m.id}')" class="w-full py-2.5 rounded-xl bg-sky-950/85 hover:bg-sky-900 text-sky-300 border border-sky-600/60 text-xs font-extrabold cursor-pointer">فك التجميد</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function startInlineNoteEdit(id) {
+      const m = getActiveMembers().find((x) => x.id === id);
+      const box = document.getElementById(`noteBox_${id}`);
+      if (!m || !box || box.dataset.editing === '1') return;
+      box.dataset.editing = '1';
+      box.onclick = null;
+      box.innerHTML = `
+        <input id="noteInput_${id}" type="text" maxlength="120" value="${escapeHtml(m.quickNote || '')}" placeholder="اكتب ملاحظة سريعة..." class="w-full bg-zinc-900 border border-yellow-400/70 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none" />
+      `;
+      const input = document.getElementById(`noteInput_${id}`);
+      if (!input) return;
+      input.focus();
+      const commit = async () => {
+        const nextNote = String(input.value || '').trim().slice(0, 120);
+        m.quickNote = nextNote;
+        if (sb) {
+          const { error } = await sb.from('members').update({ quick_note: nextNote || null }).eq('id', id);
+          if (error && !/quick_note/i.test(error.message)) {
+            alert('تعذر حفظ الملاحظة: ' + error.message);
+          }
+        }
+        renderMembersCards();
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        if (e.key === 'Escape') { renderMembersCards(); }
+      });
+      input.addEventListener('blur', commit);
+    }
+
+    function openRenewModal(id) {
+      const m = getActiveMembers().find((x) => x.id === id);
+      if (!m) return;
+      renewMemberId.value = m.id;
+      renewPlanSelect.value = String(resolvePlanDays(m.planDays, m.startDate, m.endDate));
+      renewMemberInfo.textContent = `المشترك: ${m.name} — تاريخ الانتهاء الحالي: ${m.endDate}`;
+      renewModal.classList.remove('hidden');
+    }
+    function closeRenewModal() { renewModal.classList.add('hidden'); }
+
+    async function confirmRenewMember(e) {
+      e.preventDefault();
+      const id = renewMemberId.value;
+      const days = Number(renewPlanSelect.value || 30);
+      const m = getActiveMembers().find((x) => x.id === id);
+      if (!m) return;
+      const today = getTodayDateStr();
+      const base = m.endDate && m.endDate >= today ? m.endDate : today;
+      const nextEnd = addDaysToDateStr(base, days);
+      if (sb) {
+        const { error } = await sb.from('members').update({ plan_days: days, end_date: nextEnd }).eq('id', id);
+        if (error) return alert('تعذر التجديد: ' + error.message);
+      }
+      m.planDays = days;
+      m.endDate = nextEnd;
+      closeRenewModal();
+      renderAdminDashboard();
+    }
+
+    async function moveMemberToTrash(id) {
+      if (!confirm('هل تريد نقل هذا المشترك إلى سلة المحذوفات؟')) return;
+      const m = cache.members.find((x) => x.id === id);
+      if (!m) return;
+      const deletedAt = new Date().toISOString();
+      if (sb && supportsDeletedAtColumn) {
+        const { error } = await sb.from('members').update({ deleted_at: deletedAt }).eq('id', id);
+        if (error && !/deleted_at/i.test(error.message)) return alert('تعذر النقل إلى السلة: ' + error.message);
+      }
+      m.deletedAt = deletedAt;
+      renderAdminDashboard();
+    }
+
+    async function restoreMember(id) {
+      const m = cache.members.find((x) => x.id === id);
+      if (!m) return;
+      if (sb && supportsDeletedAtColumn) {
+        const { error } = await sb.from('members').update({ deleted_at: null }).eq('id', id);
+        if (error) return alert('تعذر الاسترجاع: ' + error.message);
+      }
+      m.deletedAt = null;
+      renderTrashCards();
+    }
+
+    async function removeAvatarsFromStorage(ids) {
+      if (!sb || !Array.isArray(ids) || !ids.length) return;
+      const paths = ids.filter(Boolean).map((id) => `${id}.webp`);
+      if (!paths.length) return;
+      const { data, error } = await sb.storage.from(AVATAR_BUCKET).remove(paths);
+      console.log('Storage avatar remove:', { paths, data, error });
+      if (error) {
+        alert('تنبيه: لم يتم حذف صورة المشترك من Storage: ' + error.message);
+      }
+    }
+
+    async function deleteMemberPermanently(id) {
+      if (!confirm('سيتم حذف هذا المشترك ودفعاته نهائياً ولا يمكن التراجع. هل أنت متأكد؟')) return;
+      if (sb) {
+        await removeAvatarsFromStorage([id]);
+        const { error } = await sb.from('members').delete().eq('id', id);
+        if (error) return alert('تعذر الحذف النهائي: ' + error.message);
+      }
+      cache.members = cache.members.filter((m) => m.id !== id);
+      cache.fees = cache.fees.filter((f) => f.memberId !== id);
+      renderTrashCards();
+    }
+
+    async function emptyTrash() {
+      const trashed = getTrashedMembers();
+      if (!trashed.length) return;
+      if (!confirm(`سيتم إفراغ السلة وحذف ${trashed.length} مشترك نهائياً. هل أنت متأكد؟`)) return;
+      const ids = trashed.map((m) => m.id);
+      if (sb) {
+        await removeAvatarsFromStorage(ids);
+        const { error } = await sb.from('members').delete().in('id', ids);
+        if (error) return alert('تعذر إفراغ السلة: ' + error.message);
+      }
+      const idSet = new Set(ids);
+      cache.members = cache.members.filter((m) => !idSet.has(m.id));
+      cache.fees = cache.fees.filter((f) => !idSet.has(f.memberId));
+      renderTrashCards();
+    }
+
+    function syncFeePlanAmountFromMember() {
+      const selectedId = document.getElementById('feeMemberSelect')?.value || '';
+      const m = getActiveMembers().find((x) => x.id === selectedId);
+      if (!m) {
+        feeSelectedMemberPlanBadge.textContent = 'نوع الاشتراك: -';
+        feePlanAmount.value = '0';
+        return;
+      }
+      feeSelectedMemberPlanBadge.textContent = `نوع الاشتراك: ${getPlanLabel(m.planDays, m.startDate, m.endDate)}`;
+      feePlanAmount.value = String(getFixedMemberSubscriptionPrice(m));
+    }
+
+    function selectFeeMember(memberId) {
+      const m = getActiveMembers().find((x) => x.id === memberId);
+      if (!m) return;
+      document.getElementById('feeMemberSelect').value = m.id;
+      const input = document.getElementById('feeMemberSearchInput');
+      if (input) input.value = m.name;
+      const listEl = document.getElementById('feeMemberSuggestions');
+      if (listEl) listEl.classList.add('hidden');
+      syncFeePlanAmountFromMember();
+    }
+
+    function handleFeeMemberSearchInput() {
+      const input = document.getElementById('feeMemberSearchInput');
+      const hidden = document.getElementById('feeMemberSelect');
+      const listEl = document.getElementById('feeMemberSuggestions');
+      if (!input || !hidden || !listEl) return;
+
+      const rawQ = String(input.value || '').trim();
+      const q = rawQ.toLowerCase();
+      const qDigits = rawQ.replace(/\D/g, '');
+
+      const currentSelected = getActiveMembers().find((x) => x.id === hidden.value);
+      if (!currentSelected || currentSelected.name !== rawQ) {
+        hidden.value = '';
+        syncFeePlanAmountFromMember();
+      }
+
+      const activeMembers = getActiveMembers();
+      if (!activeMembers.length) {
+        listEl.innerHTML = '<div class="p-3 text-xs text-zinc-400 text-center">لا يوجد مشتركين. أضف مشتركاً أولاً.</div>';
+        listEl.classList.remove('hidden');
+        return;
+      }
+
+      const matches = !q
+        ? activeMembers.slice(0, 15)
+        : activeMembers.filter((m) => {
+            const nameMatch = (m.name || '').toLowerCase().includes(q);
+            const phoneMatch = qDigits && String(m.phone || '').includes(qDigits);
+            return nameMatch || phoneMatch;
+          }).slice(0, 15);
+
+      if (!matches.length) {
+        listEl.innerHTML = '<div class="p-3 text-xs text-zinc-400 text-center">لا توجد نتائج مطابقة</div>';
+        listEl.classList.remove('hidden');
+        return;
+      }
+
+      listEl.innerHTML = matches.map((m) => {
+        const avatar = m.avatarUrl
+          ? `<img src="${escapeHtml(m.avatarUrl)}" alt="${escapeHtml(m.name)}" class="w-8 h-8 rounded-full object-cover border border-yellow-400/40 shrink-0" />`
+          : `<div class="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-yellow-400 font-bold text-xs shrink-0">${escapeHtml((m.name || 'م').slice(0, 1))}</div>`;
+        const planText = getPlanLabel(m.planDays, m.startDate, m.endDate);
+        return `
+          <button type="button" onclick="selectFeeMember('${escapeHtml(m.id)}')" class="w-full px-3 py-2.5 flex items-center gap-2.5 hover:bg-zinc-800/90 text-right transition cursor-pointer">
+            ${avatar}
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-extrabold text-white truncate">${escapeHtml(m.name)}</div>
+              <div class="text-[11px] text-zinc-400 flex items-center justify-between gap-2">
+                <span class="font-mono" dir="ltr">${escapeHtml(m.phone || '-')}</span>
+                <span class="text-yellow-400 font-bold">${escapeHtml(planText)}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+      listEl.classList.remove('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const input = document.getElementById('feeMemberSearchInput');
+      const listEl = document.getElementById('feeMemberSuggestions');
+      if (!input || !listEl) return;
+      if (!input.contains(e.target) && !listEl.contains(e.target)) {
+        listEl.classList.add('hidden');
+      }
+    });
+
+    function populateFeeMemberSelect() {
+      const today = getTodayDateStr();
+      feeDate.max = today;
+      if (!feeDate.value || feeDate.value > today) feeDate.value = today;
+      const hidden = document.getElementById('feeMemberSelect');
+      const input = document.getElementById('feeMemberSearchInput');
+      const listEl = document.getElementById('feeMemberSuggestions');
+      if (hidden) hidden.value = '';
+      if (input) input.value = '';
+      if (listEl) listEl.classList.add('hidden');
+      syncFeePlanAmountFromMember();
+    }
+
+    async function addFeePayment(e) {
+      e.preventDefault();
+      const selectedId = document.getElementById('feeMemberSelect')?.value || '';
+      const m = getActiveMembers().find((x) => x.id === selectedId);
+      if (!m) return alert('يرجى البحث عن المشترك واختياره من القائمة أولاً.');
+      const paidAmount = parseNonNegativeNumber(feePaidAmount.value);
+      if (paidAmount === null) return alert('يرجى إدخال مبلغ صحيح (أرقام فقط).');
+      const today = getTodayDateStr();
+      const paidDate = feeDate.value || today;
+      if (paidDate > today) return alert('تاريخ الدفع لا يمكن أن يكون في المستقبل.');
+      const planAmount = getFixedMemberSubscriptionPrice(m);
+      const row = {
+        id: `f_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        member_id: m.id,
+        member_name: m.name,
+        plan_label: getPlanLabel(m.planDays, m.startDate, m.endDate),
+        plan_amount: planAmount,
+        paid_amount: paidAmount,
+        paid_date: paidDate
+      };
+      if (sb) {
+        const { error } = await sb.from('fees').insert(row);
+        if (error) return alert('تعذر حفظ الدفعة: ' + error.message);
+      }
+      cache.fees.unshift({ id: row.id, memberId: row.member_id, memberName: row.member_name, planLabel: row.plan_label, planAmount: row.plan_amount, paidAmount: row.paid_amount, paidDate: row.paid_date });
+      feePaidAmount.value = '';
+      feeDate.value = today;
+      populateFeeMemberSelect();
+      renderFeesTab();
+    }
+
+    async function payRemainingFee(feeId) {
+      const f = cache.fees.find((x) => x.id === feeId);
+      if (!f) return;
+      const m = cache.members.find((x) => x.id === f.memberId);
+      const planAmount = m ? getFixedMemberSubscriptionPrice(m) : Number(f.planAmount || 0);
+      if (sb) {
+        const { error } = await sb.from('fees').update({ plan_amount: planAmount, paid_amount: planAmount }).eq('id', feeId);
+        if (error) return alert('تعذر التسديد: ' + error.message);
+      }
+      f.planAmount = planAmount;
+      f.paidAmount = planAmount;
+      renderFeesTab();
+    }
+
+    async function deleteFeePayment(feeId) {
+      if (!confirm('هل أنت متأكد من حذف هذه الدفعة؟')) return;
+      if (sb) {
+        const { error } = await sb.from('fees').delete().eq('id', feeId);
+        if (error) return alert('تعذر الحذف: ' + error.message);
+      }
+      cache.fees = cache.fees.filter((f) => f.id !== feeId);
+      renderFeesTab();
+    }
+
+    function openEditFeeModal(feeId) {
+      const f = cache.fees.find((x) => x.id === feeId);
+      if (!f) return;
+      const m = cache.members.find((x) => x.id === f.memberId);
+      const name = (m ? m.name : f.memberName) || 'مشترك';
+      const planAmount = m ? getFixedMemberSubscriptionPrice(m) : Number(f.planAmount || 0);
+      const today = getTodayDateStr();
+
+      document.getElementById('editFeeId').value = f.id;
+      document.getElementById('editFeeMemberInfo').textContent = `المشترك: ${name} — ${m ? getPlanLabel(m.planDays, m.startDate, m.endDate) : (f.planLabel || '-')}`;
+      document.getElementById('editFeePlanAmount').value = formatMoney(planAmount);
+      document.getElementById('editFeePaidAmount').value = String(f.paidAmount ?? 0);
+      const dateInput = document.getElementById('editFeeDate');
+      dateInput.max = today;
+      dateInput.value = f.paidDate || today;
+
+      document.getElementById('editFeeModal').classList.remove('hidden');
+    }
+
+    function closeEditFeeModal() {
+      document.getElementById('editFeeModal').classList.add('hidden');
+    }
+
+    async function saveEditedFeePayment(e) {
+      e.preventDefault();
+      const feeId = document.getElementById('editFeeId').value;
+      const f = cache.fees.find((x) => x.id === feeId);
+      if (!f) return;
+      const paidAmount = parseNonNegativeNumber(document.getElementById('editFeePaidAmount').value);
+      if (paidAmount === null) return alert('يرجى إدخال مبلغ صحيح (أرقام فقط).');
+      const today = getTodayDateStr();
+      const paidDate = document.getElementById('editFeeDate').value || today;
+      if (paidDate > today) return alert('تاريخ الدفع لا يمكن أن يكون في المستقبل.');
+
+      if (sb) {
+        const { error } = await sb.from('fees').update({ paid_amount: paidAmount, paid_date: paidDate }).eq('id', feeId);
+        if (error) return alert('تعذر تعديل الدفعة: ' + error.message);
+      }
+
+      f.paidAmount = paidAmount;
+      f.paidDate = paidDate;
+      closeEditFeeModal();
+      renderFeesTab();
+    }
+
+    function renderFeesTab() {
+      const map = new Map(cache.members.map((m) => [m.id, m]));
+      const today = getTodayDateStr(), month = today.slice(0, 7), year = today.slice(0, 4);
+      let mTotal = 0, yTotal = 0, rTotal = 0;
+
+      cache.fees.forEach((f) => {
+        const m = map.get(f.memberId);
+        const plan = m ? getFixedMemberSubscriptionPrice(m) : Number(f.planAmount || 0);
+        const paid = Number(f.paidAmount || 0);
+        if ((f.paidDate || '').startsWith(month)) mTotal += paid;
+        if ((f.paidDate || '').startsWith(year)) yTotal += paid;
+        rTotal += Math.max(0, plan - paid);
+      });
+
+      feeMonthTotal.textContent = formatMoney(mTotal);
+      feeYearTotal.textContent = formatMoney(yTotal);
+      feeRemainingTotal.textContent = formatMoney(rTotal);
+
+      const q = (feeSearchInput.value || '').trim().toLowerCase();
+      const period = feePeriodFilter.value;
+      const list = cache.fees.filter((f) => {
+        const m = map.get(f.memberId);
+        const name = (m ? m.name : f.memberName) || '';
+        const plan = m ? getFixedMemberSubscriptionPrice(m) : Number(f.planAmount || 0);
+        const rem = Math.max(0, plan - Number(f.paidAmount || 0));
+        if (q && !name.toLowerCase().includes(q)) return false;
+        if (period === 'month') return (f.paidDate || '').startsWith(month);
+        if (period === 'year') return (f.paidDate || '').startsWith(year);
+        if (period === 'remaining') return rem > 0;
+        return true;
+      });
+
+      feesListGrid.innerHTML = '';
+      feesEmptyState.classList.toggle('hidden', list.length > 0);
+
+      list.forEach((f) => {
+        const m = map.get(f.memberId);
+        const name = (m ? m.name : f.memberName) || 'مشترك';
+        const plan = m ? getFixedMemberSubscriptionPrice(m) : Number(f.planAmount || 0);
+        const paid = Number(f.paidAmount || 0);
+        const rem = Math.max(0, plan - paid);
+        const badge = rem > 0
+          ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-950/80 text-red-400 border border-red-700/60">باقي ${formatMoney(rem)}</span>`
+          : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-700/60">مكتمل</span>`;
+
+        const avatarHtml = m?.avatarUrl
+          ? `<img src="${escapeHtml(m.avatarUrl)}" alt="${escapeHtml(name)}" class="w-10 h-10 rounded-full object-cover border border-yellow-400/50 shrink-0" />`
+          : `<div class="w-10 h-10 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-yellow-400 font-extrabold text-sm shrink-0">${escapeHtml((name || 'م').slice(0, 1))}</div>`;
+        const card = document.createElement('div');
+        card.className = 'glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-yellow-400/50 transition';
+        card.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${avatarHtml}
+                <h3 class="text-base font-extrabold text-white truncate">${escapeHtml(name)}</h3>
+              </div>
+              <span class="shrink-0">${badge}</span>
+            </div>
+            <div class="space-y-2 text-xs bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+              <div class="flex justify-between"><span class="text-zinc-400">نوع الاشتراك:</span><span class="font-bold text-yellow-400">${escapeHtml(m ? getPlanLabel(m.planDays, m.startDate, m.endDate) : (f.planLabel || '-'))}</span></div>
+              <div class="flex justify-between"><span class="text-zinc-400">قيمة الاشتراك:</span><span class="font-bold text-zinc-200">${escapeHtml(formatMoney(plan))}</span></div>
+              <div class="flex justify-between"><span class="text-zinc-400">المدفوع:</span><span class="font-extrabold text-emerald-400">${escapeHtml(formatMoney(paid))}</span></div>
+              <div class="flex justify-between"><span class="text-zinc-400">المتبقي:</span><span class="font-extrabold ${rem > 0 ? 'text-red-400' : 'text-zinc-300'}">${escapeHtml(formatMoney(rem))}</span></div>
+              <div class="flex justify-between pt-1.5 border-t border-zinc-800/80"><span class="text-zinc-400">تاريخ الدفع:</span><span class="font-bold text-zinc-100">${escapeHtml(f.paidDate || '-')}</span></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            ${rem > 0 ? `<button onclick="payRemainingFee('${f.id}')" class="flex-1 py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 text-xs font-bold cursor-pointer">تسديد الباقي</button>` : ''}
+            <button onclick="openEditFeeModal('${f.id}')" class="flex-1 py-2 rounded-xl bg-yellow-950/80 hover:bg-yellow-900 text-yellow-300 border border-yellow-600/60 text-xs font-bold cursor-pointer">تعديل</button>
+            <button onclick="deleteFeePayment('${f.id}')" class="flex-1 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-800/60 text-xs font-bold cursor-pointer">حذف</button>
+          </div>
+        `;
+        feesListGrid.appendChild(card);
+      });
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    (async function init() {
+      await syncPublicSettings();
+      if (!sb) return showView('login');
+      const isLoggedIn = localStorage.getItem(SESSION_KEY) === '1';
+      if (isLoggedIn) {
+        cache.admin.username = localStorage.getItem(ADMIN_USERNAME_KEY) || '';
+        currentAuthUser = { id: 'admin-local', username: cache.admin.username };
+        await syncProtectedData();
+        showView('admin');
+      } else {
+        showView('login');
+      }
+    })();
+  </script>
+</body>
+</html>
